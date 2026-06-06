@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>UFC Arena — Telegram Mini App</title>
+    <!-- Подключение Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js?56"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0a0a0a;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
+            overflow-x: hidden;
+            color: #f0f0f0;
+        }
+
+        /* Liquid Glass / Glassmorphism Base */
+        .glass-card {
+            background: rgba(30, 30, 35, 0.55);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 32px;
+            border: 0.5px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: all 0.25s ease;
+        }
+
+        /* Основной контейнер приложения */
+        .app-container {
+            max-width: 500px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #151515, #030303);
+            position: relative;
+            padding-bottom: 80px;
+        }
+
+        /* Страницы */
+        .page {
+            display: none;
+            padding: 20px 16px 80px 16px;
+            animation: fadeSlideUp 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Анимации переходов */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Bottom Navigation Telegram Style */
+        .bottom-nav {
+            position: fixed;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 32px);
+            max-width: 460px;
+            background: rgba(20, 20, 25, 0.8);
+            backdrop-filter: blur(28px);
+            border-radius: 44px;
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 12px;
+            border: 0.5px solid rgba(255, 255, 255, 0.2);
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            background: transparent;
+            border: none;
+            color: #aaa;
+            font-size: 12px;
+            font-weight: 500;
+            padding: 6px 16px;
+            border-radius: 40px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .nav-item.active {
+            background: rgba(100, 100, 110, 0.4);
+            color: white;
+        }
+
+        .nav-icon {
+            font-size: 24px;
+            font-weight: 400;
+        }
+
+        /* Кнопки */
+        .btn-primary {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            border: 0.5px solid rgba(255,255,240,0.25);
+            border-radius: 60px;
+            padding: 14px 20px;
+            font-weight: 600;
+            font-size: 18px;
+            color: white;
+            text-align: center;
+            transition: all 0.18s ease;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.97);
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* Карточки */
+        .token-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(16px);
+            border-radius: 48px;
+            padding: 12px 20px;
+            margin-bottom: 24px;
+            border: 0.5px solid rgba(255,255,255,0.1);
+        }
+
+        .token-amount {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .stat-grid {
+            display: flex;
+            gap: 12px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            flex: 1;
+            background: rgba(25,25,30,0.6);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            padding: 16px 8px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 28px;
+            font-weight: 800;
+        }
+
+        .fighter-card {
+            background: rgba(35,35,42,0.6);
+            backdrop-filter: blur(16px);
+            border-radius: 28px;
+            padding: 14px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: transform 0.2s, background 0.2s;
+            cursor: pointer;
+        }
+        .fighter-card:active { transform: scale(0.98); background: rgba(70,70,85,0.6);}
+        .fighter-avatar {
+            width: 60px;
+            height: 60px;
+            background: #2c2c34;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 34px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .fighter-info h4 { font-size: 18px; margin-bottom: 4px;}
+        .fighter-stats { font-size: 12px; color: #bbb; display: flex; gap: 12px;}
+
+        /* Аватар телеграм профиль */
+        .profile-header {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+        .tg-avatar {
+            width: 72px;
+            height: 72px;
+            background: #2e2e36;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 44px;
+        }
+        .verified-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0,160,255,0.2);
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 13px;
+        }
+        .customization-row {
+            margin: 18px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .emoji-bg-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 10px 0;
+        }
+        .emoji-option {
+            font-size: 32px;
+            background: rgba(255,255,255,0.1);
+            padding: 8px;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        /* Боевой экран */
+        .fight-arena {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #000000dd;
+            backdrop-filter: blur(12px);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .fight-card {
+            background: rgba(20,20,25,0.85);
+            backdrop-filter: blur(30px);
+            border-radius: 48px;
+            width: 90%;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .hp-bar {
+            background: #3a2a2a;
+            border-radius: 16px;
+            height: 12px;
+            overflow: hidden;
+        }
+        .hp-fill {
+            background: #c22;
+            width: 100%;
+            height: 100%;
+            transition: width 0.25s ease-out;
+        }
+        .combatants {
+            display: flex;
+            justify-content: space-between;
+            margin: 24px 0;
+        }
+        .combatant {
+            text-align: center;
+            width: 40%;
+        }
+        .attack-animation {
+            animation: shake 0.2s ease-in-out 0s 2;
+        }
+        @keyframes shake {
+            0% { transform: translateX(0px);}
+            50% { transform: translateX(12px);}
+            100% { transform: translateX(0);}
+        }
+        .victory-overlay {
+            position: fixed;
+            bottom: 20%;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(20px);
+            border-radius: 60px;
+            padding: 24px;
+            text-align: center;
+            z-index: 210;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="app-container" id="app">
+    <!-- ГЛАВНЫЙ ЭКРАН (HOME) -->
+    <div id="homePage" class="page active">
+        <div class="token-bar glass-card">
+            <span>🏆 UFC TOKEN</span>
+            <span class="token-amount" id="tokenBalance">0</span>
+        </div>
+        <div class="glass-card" style="padding: 20px; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 id="playerNick">Fighter</h3>
+                    <div class="verified-badge">✔ Verified</div>
+                    <div style="font-size:12px; margin-top:6px;">Premium Athlete</div>
+                </div>
+                <div class="fighter-avatar" style="width:64px;height:64px; font-size:32px;">🥊</div>
+            </div>
+        </div>
+        <div class="stat-grid">
+            <div class="stat-card"><div>🏅 Wins</div><div class="stat-number" id="statWins">0</div></div>
+            <div class="stat-card"><div>💀 Losses</div><div class="stat-number" id="statLosses">0</div></div>
+            <div class="stat-card"><div>⚔️ Fights</div><div class="stat-number" id="statTotal">0</div></div>
+        </div>
+        <button class="btn-primary" id="quickFightBtn" style="margin-top: 12px;">🥊 FIGHT NOW</button>
+        <button class="btn-primary" id="fightersNavBtn" style="margin-top: 12px; background: rgba(90,90,100,0.4);">👥 FIGHTERS</button>
+    </div>
+
+    <!-- СТРАНИЦА FIGHTERS (12 бойцов) -->
+    <div id="fightersPage" class="page">
+        <h2 style="margin-bottom: 16px;">Choose Warrior</h2>
+        <div id="fightersList" style="max-height: 65vh; overflow-y: auto; gap:12px; display:flex; flex-direction:column;"></div>
+    </div>
+
+    <!-- ПРОФИЛЬ + КАСТОМИЗАЦИЯ -->
+    <div id="profilePage" class="page">
+        <div class="profile-header">
+            <div class="tg-avatar" id="profileAvatar">👤</div>
+            <div>
+                <div style="display:flex; align-items:center; gap:6px;"><span id="profileUsername">MMA_Fighter</span> <span style="color:#2a9eff;">✔</span></div>
+                <div style="font-size:12px; color:#aaa;">Verified</div>
+                <div style="font-size:11px;" id="profileUserId">ID: tg_user</div>
+            </div>
+        </div>
+        <div class="glass-card" style="padding: 20px;">
+            <div>💰 Tokens: <strong id="profileTokens">0</strong></div>
+            <div>🏆 Wins: <span id="profileWins">0</span> &nbsp;|&nbsp; 💔 Losses: <span id="profileLosses">0</span></div>
+            <div>⭐ Rating: <span id="profileRating">1200</span> ELO</div>
+        </div>
+        <div class="glass-card" style="margin-top: 20px; padding: 20px;">
+            <h3>Customization ✨</h3>
+            <div>Profile Color (HEX):</div>
+            <input type="text" id="hexColorInput" placeholder="#808080" maxlength="7" style="background:rgba(255,255,255,0.1); border:0.5px solid gray; border-radius: 30px; padding: 12px; color: white; width: 100%; margin: 8px 0;">
+            <button id="applyColorBtn" class="btn-primary" style="padding: 8px;">Apply</button>
+            <div style="margin-top: 16px;">Emoji Background Pattern:</div>
+            <div class="emoji-bg-grid" id="emojiSelector">
+                <!-- динамически загрузим -->
+            </div>
+        </div>
+        <div class="glass-card" style="margin-top: 16px; padding: 16px; font-size:13px;">
+            💎 Premium perks: custom liquid theme
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav">
+    <button class="nav-item" data-nav="home"><span class="nav-icon">🏠</span><span>Home</span></button>
+    <button class="nav-item" data-nav="fighters"><span class="nav-icon">🥊</span><span>Fighters</span></button>
+    <button class="nav-item" data-nav="profile"><span class="nav-icon">👤</span><span>Profile</span></button>
+</div>
+
+<script>
+    // ---------- ИГРОВЫЕ ДАННЫЕ ----------
+    let playerData = {
+        token: 350,
+        wins: 0,
+        losses: 0,
+        totalFights: 0,
+        rating: 1200,
+        username: "UFC_Warrior",
+        userId: "TG_2025",
+        avatarEmoji: "🥊",
+        profileColor: "#808080",
+        bgEmoji: "🔥"
+    };
+
+    // 12 уникальных бойцов
+    const fightersListData = [
+        { id: 1, name: "Conor McGregor", weight: "Lightweight", rating: 94, strength: 92, speed: 88, stamina: 85, avatar: "🇮🇪", emoji: "👑" },
+        { id: 2, name: "Khabib Nurmagomedov", weight: "Lightweight", rating: 96, strength: 90, speed: 85, stamina: 98, avatar: "🐻", emoji: "💪" },
+        { id: 3, name: "Jon Jones", weight: "Heavy", rating: 97, strength: 93, speed: 86, stamina: 92, avatar: "🦁", emoji: "👊" },
+        { id: 4, name: "Israel Adesanya", weight: "Middle", rating: 93, strength: 85, speed: 96, stamina: 89, avatar: "🌪️", emoji: "🎭" },
+        { id: 5, name: "Francis Ngannou", weight: "Heavy", rating: 95, strength: 99, speed: 75, stamina: 82, avatar: "🦍", emoji: "⚡" },
+        { id: 6, name: "Valentina Shevchenko", weight: "Fly", rating: 92, strength: 86, speed: 92, stamina: 94, avatar: "🐉", emoji: "⭐" },
+        { id: 7, name: "Amanda Nunes", weight: "Bantam", rating: 94, strength: 94, speed: 85, stamina: 90, avatar: "🐅", emoji: "🔥" },
+        { id: 8, name: "Charles Oliveira", weight: "Light", rating: 91, strength: 84, speed: 87, stamina: 92, avatar: "🐍", emoji: "🥋" },
+        { id: 9, name: "Kamaru Usman", weight: "Welter", rating: 90, strength: 90, speed: 86, stamina: 93, avatar: "🦅", emoji: "💎" },
+        { id: 10, name: "Max Holloway", weight: "Feather", rating: 89, strength: 82, speed: 94, stamina: 96, avatar: "🏄", emoji: "🎯" },
+        { id: 11, name: "Dustin Poirier", weight: "Light", rating: 88, strength: 88, speed: 84, stamina: 88, avatar: "🐊", emoji: "💀" },
+        { id: 12, name: "Alex Volkanovski", weight: "Feather", rating: 93, strength: 89, speed: 89, stamina: 93, avatar: "🐨", emoji: "👑" }
+    ];
+
+    let currentFighter = fightersListData[0]; // выбранный боец
+    let currentOpponent = null;
+
+    // ---- вспомогательные функции ----
+    function updateUI() {
+        document.getElementById("tokenBalance").innerText = playerData.token;
+        document.getElementById("statWins").innerText = playerData.wins;
+        document.getElementById("statLosses").innerText = playerData.losses;
+        document.getElementById("statTotal").innerText = playerData.totalFights;
+        document.getElementById("profileTokens").innerText = playerData.token;
+        document.getElementById("profileWins").innerText = playerData.wins;
+        document.getElementById("profileLosses").innerText = playerData.losses;
+        document.getElementById("profileRating").innerText = playerData.rating;
+        document.getElementById("profileUsername").innerText = playerData.username;
+        document.getElementById("profileUserId").innerText = "ID: " + playerData.userId;
+        // применить цвет профиля
+        const profileDiv = document.querySelector("#profilePage .profile-header")?.parentElement;
+        if (profileDiv) document.getElementById("profilePage").style.backgroundColor = playerData.profileColor + "20";
+        // эмодзи фон (паттерн) - легкий overlay
+        let bgPattern = "";
+        for(let i=0;i<30;i++) bgPattern += playerData.bgEmoji + " ";
+        document.getElementById("profilePage").style.backgroundImage = `repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 20px, transparent 20px, transparent 40px)`;
+        document.getElementById("profilePage").style.backgroundBlend = "overlay";
+        // доп overlay c эмодзи можно задать через псевдо, но проще добавить стиль
+        let style = document.createElement('style');
+        style.id = "dynamicEmojiStyle";
+        let old = document.getElementById("dynamicEmojiStyle");
+        if(old) old.remove();
+        style.id = "dynamicEmojiStyle";
+        style.innerHTML = `#profilePage::before { content: "${playerData.bgEmoji} ${playerData.bgEmoji} ${playerData.bgEmoji}"; opacity:0.08; font-size: 40px; position: absolute; white-space: pre; pointer-events: none; top: 0; left:0; width:100%; height:100%; overflow:hidden; z-index:-1; }`;
+        document.head.appendChild(style);
+    }
+
+    function saveAndUpdate() {
+        updateUI();
+        localStorage.setItem("ufcPlayer", JSON.stringify(playerData));
+        localStorage.setItem("selectedFighterId", currentFighter.id);
+    }
+
+    function loadGame() {
+        let saved = localStorage.getItem("ufcPlayer");
+        if(saved) {
+            try{
+                let p = JSON.parse(saved);
+                playerData = {...playerData, ...p};
+            }catch(e){}
+        }
+        let savedFighterId = localStorage.getItem("selectedFighterId");
+        if(savedFighterId){
+            let found = fightersListData.find(f=>f.id == savedFighterId);
+            if(found) currentFighter = found;
+        }
+        updateUI();
+        renderFightersList();
+        initTelegramData();
+    }
+
+    function initTelegramData() {
+        if(window.Telegram && Telegram.WebApp) {
+            let webapp = Telegram.WebApp;
+            webapp.expand();
+            let user = webapp.initDataUnsafe?.user;
+            if(user){
+                playerData.username = user.first_name || user.username || "MMA_Fighter";
+                playerData.userId = user.id || "TG_ANON";
+                if(user.photo_url) playerData.avatarEmoji = "📸";
+                else playerData.avatarEmoji = "🥊";
+                updateUI();
+            }
+        }
+    }
+
+    function addTokens(amount) {
+        playerData.token += amount;
+        updateUI();
+    }
+
+    // Бой
+    function startFight() {
+        if(!currentFighter) { alert("Select a fighter first!"); return; }
+        // выбор противника рандом из бойцов (не equal)
+        let opponents = fightersListData.filter(f=>f.id !== currentFighter.id);
+        currentOpponent = opponents[Math.floor(Math.random() * opponents.length)];
+        showFightScreen();
+    }
+
+    let fightActive = false;
+    let playerHP = 100, opponentHP = 100;
+    let round = 1;
+    let fightInterval = null;
+
+    function showFightScreen() {
+        if(fightActive) return;
+        fightActive = true;
+        playerHP = 100; opponentHP = 100; round = 1;
+        const fightDiv = document.createElement("div");
+        fightDiv.className = "fight-arena";
+        fightDiv.id = "fightArena";
+        fightDiv.innerHTML = `
+            <div class="fight-card">
+                <div style="display:flex; justify-content:space-between;"><span>Round <span id="roundNum">1</span></span><span>UFC OCTAGON</span></div>
+                <div class="combatants">
+                    <div class="combatant"><div style="font-size: 36px;">${currentFighter.emoji || "🥊"}</div><strong>${currentFighter.name}</strong><div class="hp-bar mt-1"><div class="hp-fill" id="playerHpFill" style="width:100%"></div></div><span id="playerHpText">100%</span></div>
+                    <div class="combatant"><div style="font-size: 36px;">${currentOpponent.emoji || "👊"}</div><strong>${currentOpponent.name}</strong><div class="hp-bar"><div class="hp-fill" id="oppHpFill" style="width:100%"></div></div><span id="oppHpText">100%</span></div>
+                </div>
+                <div id="fightLog" style="text-align:center; margin:12px 0; font-size:14px;">FIGHT!</div>
+                <button id="attackBtn" class="btn-primary" style="margin-top:6px;">💥 STRIKE</button>
+                <button id="closeFightBtn" class="btn-primary" style="margin-top:8px; background:gray;">Exit</button>
+            </div>
+        `;
+        document.body.appendChild(fightDiv);
+        document.getElementById("attackBtn").onclick = () => performAttack();
+        document.getElementById("closeFightBtn").onclick = () => endFightEarly();
+        fightSimulateRound();
+    }
+
+    function performAttack() {
+        if(!fightActive) return;
+        // урон игрока от силы бойца
+        let playerDamage = Math.floor( Math.random() * 15 + 8 + (currentFighter.strength / 15) );
+        let oppDamage = Math.floor( Math.random() * 14 + 7 + (currentOpponent.strength / 18) );
+        opponentHP = Math.max(0, opponentHP - playerDamage);
+        playerHP = Math.max(0, playerHP - oppDamage);
+        updateFightBars();
+        animateHit("playerHit", "oppHit");
+        document.getElementById("fightLog").innerHTML = `${currentFighter.name} нанёс ${playerDamage} урона!<br>${currentOpponent.name} ответил ${oppDamage}!`;
+        if(opponentHP <= 0) finishFight(true);
+        else if(playerHP <= 0) finishFight(false);
+        else if(round<3 && (playerHP<40 || opponentHP<40)) { round++; document.getElementById("roundNum").innerText = round; document.getElementById("fightLog").innerHTML += `<br>🔔 РАУНД ${round} 🔔`; }
+    }
+
+    function updateFightBars() {
+        let playerPercent = Math.max(0, (playerHP/100)*100);
+        let oppPercent = Math.max(0, (opponentHP/100)*100);
+        document.getElementById("playerHpFill").style.width = playerPercent+"%";
+        document.getElementById("oppHpFill").style.width = oppPercent+"%";
+        document.getElementById("playerHpText").innerText = Math.floor(playerPercent)+"%";
+        document.getElementById("oppHpText").innerText = Math.floor(oppPercent)+"%";
+    }
+
+    function animateHit(playerId, oppId) {
+        let pDiv = document.querySelector(".combatant:first-child");
+        let oDiv = document.querySelector(".combatant:last-child");
+        if(pDiv) pDiv.classList.add("attack-animation");
+        if(oDiv) oDiv.classList.add("attack-animation");
+        setTimeout(()=>{ if(pDiv) pDiv.classList.remove("attack-animation"); if(oDiv) oDiv.classList.remove("attack-animation");}, 300);
+    }
+
+    function finishFight(isWin) {
+        fightActive = false;
+        let victoryScreen = document.createElement("div");
+        victoryScreen.className = "victory-overlay";
+        let bonus = 50;
+        let winStreakBonus = 0;
+        if(isWin){
+            winStreakBonus = Math.floor(playerData.wins / 3) * 10;
+            let totalBonus = bonus + winStreakBonus;
+            playerData.token += totalBonus;
+            playerData.wins++;
+            victoryScreen.innerHTML = `<div style="font-size:48px;">🏆 VICTORY 🏆</div><div>+${totalBonus} UFC Token</div><button id="closeVictory" class="btn-primary" style="margin-top:16px;">Back to Home</button>`;
+        } else {
+            playerData.losses++;
+            victoryScreen.innerHTML = `<div style="font-size:48px;">💀 DEFEAT 💀</div><div>-0 Token</div><button id="closeVictory" class="btn-primary" style="margin-top:16px;">Back</button>`;
+        }
+        playerData.totalFights++;
+        playerData.rating = Math.max(800, playerData.rating + (isWin ? 15 : -10));
+        updateUI();
+        saveAndUpdate();
+        document.body.appendChild(victoryScreen);
+        document.getElementById("closeVictory").onclick = () => {
+            victoryScreen.remove();
+            closeFightArena();
+        };
+        if(document.getElementById("fightArena")) document.getElementById("attackBtn").disabled = true;
+    }
+
+    function endFightEarly() {
+        closeFightArena();
+        fightActive = false;
+    }
+    function closeFightArena() {
+        let arena = document.getElementById("fightArena");
+        if(arena) arena.remove();
+        fightActive = false;
+    }
+    function fightSimulateRound() {}
+
+    // fighters render
+    function renderFightersList() {
+        const container = document.getElementById("fightersList");
+        if(!container) return;
+        container.innerHTML = "";
+        fightersListData.forEach(f => {
+            const card = document.createElement("div");
+            card.className = "fighter-card";
+            card.innerHTML = `
+                <div class="fighter-avatar" style="background:#3e3e4a;">${f.avatar}</div>
+                <div class="fighter-info"><h4>${f.name}</h4>
+                <div>${f.weight} | ⭐ ${f.rating}</div>
+                <div class="fighter-stats"><span>💪 ${f.strength}</span> <span>⚡ ${f.speed}</span> <span>🏃 ${f.stamina}</span></div>
+                </div>
+                <div style="margin-left:auto;">${currentFighter.id === f.id ? "✅" : "👉"}</div>
+            `;
+            card.onclick = () => {
+                currentFighter = f;
+                localStorage.setItem("selectedFighterId", f.id);
+                renderFightersList();
+                alert(`${f.name} selected!`);
+                document.querySelector('[data-nav="home"]').click();
+            };
+            container.appendChild(card);
+        });
+    }
+
+    // Profile customization
+    function initCustomization() {
+        document.getElementById("applyColorBtn").addEventListener("click", ()=>{
+            let hex = document.getElementById("hexColorInput").value.trim();
+            if(/^#[0-9A-F]{6}$/i.test(hex)) {
+                playerData.profileColor = hex;
+                saveAndUpdate();
+                updateUI();
+            } else alert("Example: #A0A0A0");
+        });
+        const emojis = ["🔥","⚡","⭐","💎","🥊","🏆","👑","💀","🚀","🎯"];
+        const emojiContainer = document.getElementById("emojiSelector");
+        emojis.forEach(em => {
+            let span = document.createElement("span");
+            span.className = "emoji-option";
+            span.innerText = em;
+            span.onclick = () => {
+                playerData.bgEmoji = em;
+                saveAndUpdate();
+                updateUI();
+            };
+            emojiContainer.appendChild(span);
+        });
+    }
+
+    // navigation
+    function setupNavigation() {
+        const pages = { home: "homePage", fighters: "fightersPage", profile: "profilePage" };
+        document.querySelectorAll(".nav-item").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                let navTo = btn.getAttribute("data-nav");
+                Object.keys(pages).forEach(p => {
+                    document.getElementById(pages[p]).classList.remove("active");
+                    if(p === navTo) document.getElementById(pages[p]).classList.add("active");
+                });
+                document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+                btn.classList.add("active");
+                if(navTo === "fighters") renderFightersList();
+                if(navTo === "profile") updateUI();
+            });
+        });
+        document.getElementById("quickFightBtn").onclick = () => startFight();
+        document.getElementById("fightersNavBtn").onclick = () => document.querySelector('[data-nav="fighters"]').click();
+    }
+
+    loadGame();
+    setupNavigation();
+    initCustomization();
+    renderFightersList();
+    updateUI();
+    setInterval(()=>{if(!fightActive) saveAndUpdate();}, 5000);
+</script>
+</body>
+</html>
